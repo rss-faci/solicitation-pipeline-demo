@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solicitation Pipeline Demo</title>
+<meta name="description" content="A solicitation pipeline dashboard built on sample data: notices staged from Sources Sought to solicitation, mapped to capabilities, with a deadline calendar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1b1b1b;
+    --muted: #5c5c5c;
+    --line: #dfe1e2;
+    --bg: #f6f7f8;
+    --card: #ffffff;
+    --navy: #112e51;
+    --blue: #005ea2;
+    --shape: #00796b;
+    --prepare: #8a5a00;
+    --respond: #b50909;
+    --decided: #565c65;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); color: var(--ink); background: var(--bg); font-size: 15px; line-height: 1.45; }
+  a { color: var(--blue); }
+  .banner { background: #fff3cd; border-bottom: 1px solid #e6d28a; padding: 8px 24px; font-size: 13px; text-align: center; }
+  header { background: var(--navy); color: #fff; padding: 28px 24px 24px; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  header .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+  header h1 { margin: 6px 0 6px; font-size: 28px; font-weight: 700; }
+  header p { margin: 0; opacity: .85; max-width: 760px; }
+  main { padding: 24px; }
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 20px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); padding: 14px 16px; }
+  .kpi .label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .kpi .sub { font-size: 12px; color: var(--muted); }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 20px; background: var(--card); border: 1px solid var(--line); padding: 12px 14px; }
+  .filters label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-right: 4px; }
+  .filters select, .filters input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid #a9aeb1; background: #fff; }
+  .filters input { min-width: 220px; }
+  .filters .count { margin-left: auto; font-size: 13px; color: var(--muted); }
+  section { margin-bottom: 28px; }
+  h2 { font-size: 13px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .col { background: #eef0f2; padding: 10px; min-height: 120px; }
+  .col-head { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 2px 10px; }
+  .col-head strong { font-size: 15px; }
+  .col-head span { font-size: 12px; color: var(--muted); }
+  .col-desc { font-size: 12px; color: var(--muted); margin: -6px 2px 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--decided); padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+  .card:hover { border-color: #a9aeb1; }
+  .card.Shape { border-left-color: var(--shape); }
+  .card.Prepare { border-left-color: var(--prepare); }
+  .card.Respond { border-left-color: var(--respond); }
+  .card .t { font-weight: 600; font-size: 14px; }
+  .card .m { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .tag { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); background: #f6f7f8; white-space: nowrap; }
+  .due { font-family: var(--mono); font-size: 11px; padding: 1px 6px; color: #fff; background: var(--decided); }
+  .due.soon { background: var(--respond); }
+  .due.mid { background: var(--prepare); }
+  .due.far { background: var(--shape); }
+  .fit { font-size: 11px; font-weight: 600; }
+  .fit.High { color: var(--shape); }
+  .fit.Medium { color: var(--prepare); }
+  .fit.Low { color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; }
+  .panel { background: var(--card); border: 1px solid var(--line); padding: 14px 16px; }
+  .week { margin-bottom: 14px; }
+  .week h3 { font-size: 13px; margin: 0 0 6px; color: var(--navy); }
+  .ev { display: grid; grid-template-columns: 74px 120px 1fr; gap: 10px; font-size: 13px; padding: 5px 0; border-top: 1px solid #f0f0f0; }
+  .ev .d { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .ev .k { font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
+  .ev .k.deadline { color: var(--respond); }
+  .ev .k.industry { color: var(--prepare); }
+  .ev .k.qa { color: var(--blue); }
+  .ev .k.rfp { color: var(--shape); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; cursor: pointer; user-select: none; white-space: nowrap; }
+  th.sorted::after { content: " \2193"; }
+  th.sorted.asc::after { content: " \2191"; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .matrix td, .matrix th { text-align: center; }
+  .matrix td:first-child, .matrix th:first-child { text-align: left; }
+  .cell { display: inline-block; min-width: 28px; padding: 2px 6px; font-weight: 600; }
+  .detail { position: fixed; inset: 0; background: rgba(17,46,81,.45); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .detail.open { display: flex; }
+  .detail .box { background: #fff; max-width: 640px; width: 100%; padding: 22px 24px; border-top: 6px solid var(--navy); max-height: 90vh; overflow: auto; }
+  .detail h3 { margin: 6px 0 10px; font-size: 20px; }
+  .detail dl { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: 14px; margin: 0 0 14px; }
+  .detail dt { color: var(--muted); font-family: var(--mono); font-size: 12px; text-transform: uppercase; }
+  .detail dd { margin: 0; }
+  .detail button { font: inherit; padding: 8px 16px; border: 0; background: var(--navy); color: #fff; border-radius: 999px; cursor: pointer; }
+  .scroll { overflow-x: auto; }
+  .two > section, .board > .col { min-width: 0; }
+  footer { padding: 18px 24px 40px; font-size: 13px; color: var(--muted); }
+  @media (max-width: 1000px) {
+    .kpis { grid-template-columns: repeat(3, 1fr); }
+    .board, .two { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    main { padding: 16px; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .filters input, .filters select { width: 100%; min-width: 0; }
+    .ev { grid-template-columns: 56px 1fr; }
+    .ev span:last-child { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="banner"><strong>Sample data.</strong> Every notice, office, solicitation number, and value on this page is fictional. Dates are set relative to today so the demo stays current.</div>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Demo &middot; Federal market intelligence</div>
+    <h1>Solicitation Pipeline</h1>
+    <p>Notices tracked from Sources Sought to solicitation, staged by what they call for, mapped to the capabilities they fit, and laid out on a deadline calendar.</p>
+  </div>
+</header>
+<main class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <div class="filters">
+    <label for="q">Search</label><input id="q" type="search" placeholder="Title, office, department, NAICS, PSC">
+    <label for="fcap">Capability</label><select id="fcap"></select>
+    <label for="fagency">Department</label><select id="fagency"></select>
+    <label for="ftype">Notice type</label><select id="ftype"></select>
+    <span class="count" id="count"></span>
+  </div>
+
+  <section>
+    <h2>Pipeline</h2>
+    <div class="board" id="board"></div>
+  </section>
+
+  <div class="two">
+    <section>
+      <h2>Next 8 weeks</h2>
+      <div class="panel" id="calendar"></div>
+    </section>
+    <section>
+      <h2>Capability alignment</h2>
+      <div class="panel scroll"><table class="matrix" id="matrix"></table></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>All notices</h2>
+    <div class="panel scroll"><table id="table"></table></div>
+  </section>
+</main>
+
+<div class="detail" id="detail" role="dialog" aria-modal="true"><div class="box" id="detailBox"></div></div>
+
+<footer class="wrap">
+  Built by <a href="https://github.com/rss-faci">Ross Facione</a>. Stages follow the <a href="https://github.com/rss-faci/federal-market-intel-framework">three-layer framework</a>. For live data, see <a href="https://github.com/rss-faci/govcon-intel-toolkit">govcon-intel-toolkit</a>.
+</footer>
+
+<script>
+// Sample notices. Offsets are days from today: posted (negative), deadline, and
+// optional industry day, Q&A cutoff, and expected RFP release.
+const NOTICES = [
+  { id: "SAMPLE-27-R-0101", title: "Counter-UAS Sensor Integration", type: "Sources Sought", dept: "Army", office: "Sample Army Contracting Command", naics: "334511", psc: "5865", cap: "RF sensing", fit: "High", value: 42e6, posted: -9, due: 6, rfp: 120, setAside: "None" },
+  { id: "SAMPLE-27-S-0102", title: "Spectrum Monitoring at Training Ranges", type: "RFI", dept: "Army", office: "Sample Program Executive Office", naics: "541330", psc: "R425", cap: "RF sensing", fit: "High", value: 18e6, posted: -4, due: 19, setAside: "Small Business" },
+  { id: "SAMPLE-27-P-0103", title: "Expeditionary Communications Support", type: "Presolicitation", dept: "Navy", office: "Sample Naval Information Warfare Center", naics: "541330", psc: "R425", cap: "Field engineering", fit: "High", value: 65e6, posted: -15, due: 34, industry: 12, rfp: 45, setAside: "None" },
+  { id: "SAMPLE-27-S-0104", title: "Industry Day: Base Energy Resilience", type: "Industry Day", dept: "Navy", office: "Sample Facilities Command", naics: "237130", psc: "Y1PZ", cap: "Infrastructure", fit: "Medium", value: 120e6, posted: -6, due: 21, industry: 21, rfp: 90, setAside: "None" },
+  { id: "SAMPLE-27-Q-0105", title: "Signals Analysis Training Courseware", type: "Solicitation", dept: "Air Force", office: "Sample Contracting Squadron", naics: "611430", psc: "U008", cap: "Training", fit: "Medium", value: 6.5e6, posted: -20, due: 4, qa: -3, setAside: "SDVOSB" },
+  { id: "SAMPLE-27-R-0106", title: "Enterprise Data Analytics Platform", type: "Combined Synopsis/Solicitation", dept: "Homeland Security", office: "Sample Office of Procurement Operations", naics: "541512", psc: "DA01", cap: "Data analytics", fit: "High", value: 9.8e6, posted: -11, due: 10, qa: 3, setAside: "Small Business" },
+  { id: "SAMPLE-27-R-0107", title: "Maritime Domain Awareness Sensors", type: "Sources Sought", dept: "Navy", office: "Sample Systems Command", naics: "334511", psc: "5845", cap: "RF sensing", fit: "Medium", value: 75e6, posted: -2, due: 26, setAside: "None" },
+  { id: "SAMPLE-27-S-0108", title: "Digital Engineering Environment", type: "RFI", dept: "Air Force", office: "Sample Life Cycle Management Center", naics: "541512", psc: "DA01", cap: "Data analytics", fit: "Medium", value: 30e6, posted: -7, due: 15, setAside: "None" },
+  { id: "SAMPLE-27-P-0109", title: "Test Range Instrumentation Upgrade", type: "Presolicitation", dept: "Army", office: "Sample Test and Evaluation Command", naics: "334515", psc: "6625", cap: "Field engineering", fit: "High", value: 28e6, posted: -12, due: 41, rfp: 30, setAside: "None" },
+  { id: "SAMPLE-27-Q-0110", title: "Logistics Data Integration Services", type: "Solicitation", dept: "Defense Agencies", office: "Sample Defense Agency Contracting", naics: "541512", psc: "DA01", cap: "Data analytics", fit: "Low", value: 14e6, posted: -25, due: 17, qa: 2, setAside: "8(a)" },
+  { id: "SAMPLE-27-R-0111", title: "Installation Microgrid Feasibility", type: "Sources Sought", dept: "Air Force", office: "Sample Civil Engineer Center", naics: "541330", psc: "C219", cap: "Infrastructure", fit: "Medium", value: 11e6, posted: -3, due: 13, setAside: "Small Business" },
+  { id: "SAMPLE-27-Q-0112", title: "Operator Training for Sensor Suites", type: "Solicitation", dept: "Homeland Security", office: "Sample Border Technology Office", naics: "611430", psc: "U008", cap: "Training", fit: "High", value: 4.2e6, posted: -18, due: 23, qa: 9, setAside: "Small Business" },
+  { id: "SAMPLE-27-S-0113", title: "Autonomy Test Support Services", type: "Industry Day", dept: "Defense Agencies", office: "Sample Innovation Office", naics: "541715", psc: "AC13", cap: "Field engineering", fit: "High", value: 22e6, posted: -1, due: 38, industry: 38, rfp: 75, setAside: "None" },
+  { id: "SAMPLE-26-Q-0090", title: "Antenna Calibration Services", type: "Solicitation", dept: "Navy", office: "Sample Fleet Logistics Center", naics: "334220", psc: "J058", cap: "RF sensing", fit: "High", value: 3.1e6, posted: -40, due: -6, setAside: "Small Business", decided: "Submitted" },
+  { id: "SAMPLE-26-R-0091", title: "Weather Data Fusion Prototype", type: "Sources Sought", dept: "Air Force", office: "Sample Research Laboratory", naics: "541715", psc: "AJ12", cap: "Data analytics", fit: "Low", value: 2.4e6, posted: -30, due: -10, setAside: "None", decided: "No-bid" }
+];
+
+const STAGES = [
+  { key: "Shape", desc: "Sources Sought and RFIs. Respond to shape the requirement." },
+  { key: "Prepare", desc: "Presolicitations and Industry Days. Set the team before the RFP." },
+  { key: "Respond", desc: "Solicitations. The proposal window is open." },
+  { key: "Decided", desc: "Submitted or no-bid. Track the award." }
+];
+
+const DAY = 864e5;
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const addDays = n => new Date(today.getTime() + n * DAY);
+const fmt = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const money = v => v >= 1e6 ? "$" + (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + "M" : "$" + Math.round(v / 1e3) + "K";
+
+function stageOf(n) {
+  if (n.decided) return "Decided";
+  if (n.type === "Sources Sought" || n.type === "RFI") return "Shape";
+  if (n.type === "Presolicitation" || n.type === "Industry Day") return "Prepare";
+  return "Respond";
+}
+NOTICES.forEach(n => { n.stage = stageOf(n); n.dueDate = addDays(n.due); n.postedDate = addDays(n.posted); });
+
+const $ = id => document.getElementById(id);
+const uniq = k => [...new Set(NOTICES.map(n => n[k]))].sort();
+function fillSelect(el, label, values) {
+  el.innerHTML = `<option value="">All ${label}</option>` + values.map(v => `<option>${v}</option>`).join("");
+}
+fillSelect($("fcap"), "capabilities", uniq("cap"));
+fillSelect($("fagency"), "departments", uniq("dept"));
+fillSelect($("ftype"), "types", uniq("type"));
+
+let sortKey = "due", sortAsc = true;
+
+function filtered() {
+  const q = $("q").value.trim().toLowerCase();
+  const cap = $("fcap").value, dept = $("fagency").value, type = $("ftype").value;
+  return NOTICES.filter(n =>
+    (!cap || n.cap === cap) && (!dept || n.dept === dept) && (!type || n.type === type) &&
+    (!q || [n.title, n.office, n.dept, n.type, n.naics, n.psc, n.id, n.cap].join(" ").toLowerCase().includes(q)));
+}
+
+function dueBadge(n) {
+  if (n.stage === "Decided") return `<span class="due">${n.decided}</span>`;
+  const cls = n.due <= 7 ? "soon" : n.due <= 21 ? "mid" : "far";
+  return `<span class="due ${cls}">${n.due < 0 ? "past due" : n.due === 0 ? "due today" : "due in " + n.due + "d"}</span>`;
+}
+
+function renderKpis(list) {
+  const open = list.filter(n => n.stage !== "Decided");
+  const due14 = open.filter(n => n.due >= 0 && n.due <= 14).length;
+  const count = s => open.filter(n => n.stage === s).length;
+  const value = open.reduce((a, n) => a + n.value, 0);
+  const high = open.filter(n => n.fit === "High").length;
+  const k = (label, value, sub) => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  $("kpis").innerHTML =
+    k("Open notices", open.length, "across all stages") +
+    k("Due in 14 days", due14, "response deadlines") +
+    k("Shape", count("Shape"), "Sources Sought and RFIs") +
+    k("Prepare", count("Prepare"), "presols and Industry Days") +
+    k("Respond", count("Respond"), "solicitations open") +
+    k("Est. value", money(value), `${high} high-fit notices`);
+}
+
+function card(n) {
+  return `<div class="card ${n.stage}" data-id="${n.id}">
+    <div class="t">${n.title}</div>
+    <div class="m">${n.type} &middot; ${n.dept} &middot; ${n.office}</div>
+    <div class="row">${dueBadge(n)}<span class="tag">${n.cap}</span><span class="fit ${n.fit}">${n.fit} fit</span></div>
+  </div>`;
+}
+
+function renderBoard(list) {
+  $("board").innerHTML = STAGES.map(s => {
+    const items = list.filter(n => n.stage === s.key).sort((a, b) => a.due - b.due);
+    return `<div class="col"><div class="col-head"><strong>${s.key}</strong><span>${items.length}</span></div>
+      <div class="col-desc">${s.desc}</div>${items.map(card).join("") || '<div class="m" style="padding:6px">None</div>'}</div>`;
+  }).join("");
+}
+
+function renderCalendar(list) {
+  const events = [];
+  list.filter(n => n.stage !== "Decided").forEach(n => {
+    events.push({ day: n.due, kind: n.type === "Industry Day" ? "industry" : "deadline", label: n.type === "Industry Day" ? "Industry Day" : "Response due", n });
+    if (n.industry !== undefined && n.type !== "Industry Day") events.push({ day: n.industry, kind: "industry", label: "Industry Day", n });
+    if (n.qa !== undefined) events.push({ day: n.qa, kind: "qa", label: "Q&A cutoff", n });
+    if (n.rfp !== undefined) events.push({ day: n.rfp, kind: "rfp", label: "Expected RFP", n });
+  });
+  const upcoming = events.filter(e => e.day >= 0 && e.day < 56).sort((a, b) => a.day - b.day);
+  if (!upcoming.length) { $("calendar").innerHTML = '<div class="m">Nothing in the next 8 weeks.</div>'; return; }
+  const weeks = {};
+  upcoming.forEach(e => { const w = Math.floor(e.day / 7); (weeks[w] = weeks[w] || []).push(e); });
+  $("calendar").innerHTML = Object.keys(weeks).map(w => {
+    const start = addDays(w * 7), end = addDays(w * 7 + 6);
+    return `<div class="week"><h3>${w == 0 ? "This week" : "Week of " + fmt(start)} <span class="m">(${fmt(start)} to ${fmt(end)})</span></h3>` +
+      weeks[w].map(e => `<div class="ev"><span class="d">${fmt(addDays(e.day))}</span><span class="k ${e.kind}">${e.label}</span><span>${e.n.title}</span></div>`).join("") + "</div>";
+  }).join("");
+}
+
+function renderMatrix(list) {
+  const caps = [...new Set(list.map(n => n.cap))].sort();
+  const shade = (c, color) => c ? `<span class="cell" style="background:${color}${Math.min(25 + c * 25, 90)};color:${c > 1 ? "#fff" : "#1b1b1b"}">${c}</span>` : `<span class="m">0</span>`;
+  const colors = { Shape: "#00796b", Prepare: "#8a5a00", Respond: "#b50909", Decided: "#565c65" };
+  $("matrix").innerHTML = `<tr><th>Capability</th>${STAGES.map(s => `<th>${s.key}</th>`).join("")}<th class="num">Est. value</th></tr>` +
+    caps.map(c => {
+      const rows = list.filter(n => n.cap === c);
+      return `<tr><td>${c}</td>${STAGES.map(s => `<td>${shade(rows.filter(n => n.stage === s.key).length, colors[s.key])}</td>`).join("")}
+        <td class="num">${money(rows.filter(n => n.stage !== "Decided").reduce((a, n) => a + n.value, 0))}</td></tr>`;
+    }).join("");
+}
+
+const COLS = [
+  ["id", "Notice"], ["title", "Title"], ["type", "Type"], ["stage", "Stage"], ["dept", "Department"],
+  ["naics", "NAICS"], ["psc", "PSC"], ["setAside", "Set-aside"], ["cap", "Capability"], ["fit", "Fit"],
+  ["value", "Est. value"], ["due", "Due"]
+];
+
+function renderTable(list) {
+  const rows = [...list].sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    const c = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
+    return sortAsc ? c : -c;
+  });
+  $("table").innerHTML = `<tr>${COLS.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" + (sortAsc ? " asc" : "") : ""} ${k === "value" ? "num" : ""}">${l}</th>`).join("")}</tr>` +
+    rows.map(n => `<tr data-id="${n.id}" style="cursor:pointer">${COLS.map(([k]) => {
+      if (k === "value") return `<td class="num">${money(n.value)}</td>`;
+      if (k === "due") return `<td style="white-space:nowrap">${fmt(n.dueDate)}</td>`;
+      if (k === "id") return `<td style="font-family:var(--mono);font-size:12px;white-space:nowrap">${n.id}</td>`;
+      return `<td>${n[k]}</td>`;
+    }).join("")}</tr>`).join("");
+  $("table").querySelectorAll("th").forEach(th => th.onclick = () => {
+    const k = th.dataset.k; sortAsc = k === sortKey ? !sortAsc : true; sortKey = k; renderTable(filtered());
+  });
+}
+
+function openDetail(id) {
+  const n = NOTICES.find(x => x.id === id); if (!n) return;
+  const extra = [
+    n.industry !== undefined ? ["Industry Day", fmt(addDays(n.industry))] : null,
+    n.qa !== undefined ? ["Q&A cutoff", fmt(addDays(n.qa))] : null,
+    n.rfp !== undefined ? ["Expected RFP", fmt(addDays(n.rfp))] : null
+  ].filter(Boolean);
+  const fields = [
+    ["Notice", n.id], ["Type", n.type], ["Stage", n.stage], ["Office", `${n.dept}: ${n.office}`],
+    ["Posted", fmt(n.postedDate)], ["Response due", fmt(n.dueDate)], ...extra,
+    ["NAICS / PSC", `${n.naics} / ${n.psc}`], ["Set-aside", n.setAside], ["Capability", n.cap],
+    ["Fit", n.fit], ["Est. value", money(n.value)]
+  ];
+  $("detailBox").innerHTML = `<div class="row">${dueBadge(n)}<span class="tag">${n.stage}</span></div><h3>${n.title}</h3>
+    <dl>${fields.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+    <p class="m">Sample record. In a live pipeline this links to the SAM.gov notice and its attachments.</p>
+    <button type="button" id="close">Close</button>`;
+  $("detail").classList.add("open");
+  $("close").onclick = () => $("detail").classList.remove("open");
+}
+
+$("detail").onclick = e => { if (e.target.id === "detail") $("detail").classList.remove("open"); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("detail").classList.remove("open"); });
+document.body.addEventListener("click", e => {
+  const el = e.target.closest("[data-id]"); if (el) openDetail(el.dataset.id);
+});
+
+function render() {
+  const list = filtered();
+  $("count").textContent = `${list.length} of ${NOTICES.length} notices`;
+  renderKpis(list); renderBoard(list); renderCalendar(list); renderMatrix(list); renderTable(list);
+}
+["q", "fcap", "fagency", "ftype"].forEach(id => $(id).addEventListener("input", render));
+render();
+</script>
+</body>
+</html>
